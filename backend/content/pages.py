@@ -35,18 +35,27 @@ def format_ingredient_line(item):
     return f"{base} — {item.note}" if item.note else base
 
 
+def iso_duration(minutes):
+    return f"PT{minutes}M"
+
+
 def recipe_json_ld(request, recipe):
     """schema.org Recipe: https://developers.google.com/search/docs/appearance/structured-data/recipe"""
+    page_url = absolute_url(request, f"/recettes/{recipe.slug}")
     data = {
         "@context": "https://schema.org/",
         "@type": "Recipe",
         "name": recipe.title,
+        "url": page_url,
         "author": {"@type": "Person", "name": AUTHOR},
         "datePublished": recipe.published_at.date().isoformat(),
         "recipeIngredient": [
             format_ingredient_line(item) for group in recipe.ingredient_groups.all() for item in group.items.all()
         ],
-        "recipeInstructions": [{"@type": "HowToStep", "text": step.text} for step in recipe.steps.all()],
+        "recipeInstructions": [
+            {"@type": "HowToStep", "text": step.text, "url": f"{page_url}#etape-{n}"}
+            for n, step in enumerate(recipe.steps.all(), 1)
+        ],
     }
     if recipe.image:
         data["image"] = [absolute_url(request, recipe.image.url)]
@@ -54,6 +63,14 @@ def recipe_json_ld(request, recipe):
         data["description"] = recipe.description
     if recipe.servings:
         data["recipeYield"] = recipe.servings
+    if recipe.cuisine:
+        data["recipeCuisine"] = recipe.cuisine
+    if recipe.prep_minutes is not None:
+        data["prepTime"] = iso_duration(recipe.prep_minutes)
+    if recipe.cook_minutes is not None:
+        data["cookTime"] = iso_duration(recipe.cook_minutes)
+    if recipe.prep_minutes is not None or recipe.cook_minutes is not None:
+        data["totalTime"] = iso_duration((recipe.prep_minutes or 0) + (recipe.cook_minutes or 0))
     # Escape like Django's json_script so recipe text can't close the <script> tag
     text = json.dumps(data, ensure_ascii=False)
     return mark_safe(text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))

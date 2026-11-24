@@ -21,6 +21,9 @@ export interface RecipeSummary {
 
 export interface RecipeDetail extends RecipeSummary {
   servings: string;
+  prepMinutes: number | null;
+  cookMinutes: number | null;
+  cuisine: string;
   note: string;
   ingredients: IngredientGroup[];
   steps: string[];

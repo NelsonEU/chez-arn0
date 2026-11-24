@@ -68,7 +68,20 @@ class RecipeDetailSerializer(RelativeImageMixin, serializers.ModelSerializer):
 
     class Meta:
         model = Recipe
-        fields = ["id", "slug", "title", "servings", "description", "note", "image", "ingredients", "steps"]
+        fields = [
+            "id",
+            "slug",
+            "title",
+            "servings",
+            "prep_minutes",
+            "cook_minutes",
+            "cuisine",
+            "description",
+            "note",
+            "image",
+            "ingredients",
+            "steps",
+        ]
 
 
 # --- Admin (authenticated, full CRUD) serializers ---
@@ -91,7 +104,20 @@ class AdminMenuItemSerializer(serializers.ModelSerializer):
 class AdminRecipeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Recipe
-        fields = ["id", "slug", "title", "servings", "description", "note", "image", "published_at", "order"]
+        fields = [
+            "id",
+            "slug",
+            "title",
+            "servings",
+            "prep_minutes",
+            "cook_minutes",
+            "cuisine",
+            "description",
+            "note",
+            "image",
+            "published_at",
+            "order",
+        ]
         # published_at only ever changes via AdminRecipeViewSet.publish, never a plain PATCH.
         read_only_fields = ["order", "published_at"]
 

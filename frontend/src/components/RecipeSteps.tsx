@@ -4,7 +4,9 @@ export default function RecipeSteps({ steps, note }: { steps: string[]; note: st
       <h2>Préparation</h2>
       <ol>
         {steps.map((s, idx) => (
-          <li key={idx}>{s}</li>
+          <li key={idx} id={`etape-${idx + 1}`}>
+            {s}
+          </li>
         ))}
       </ol>
       {note && (

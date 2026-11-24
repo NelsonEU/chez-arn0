@@ -23,6 +23,9 @@ interface RawRecipeSummary {
 
 interface RawRecipeDetail extends RawRecipeSummary {
   servings: string;
+  prep_minutes: number | null;
+  cook_minutes: number | null;
+  cuisine: string;
   note: string;
   ingredients: RawIngredientGroup[];
   steps: string[];
@@ -54,6 +57,9 @@ function mapDetail(raw: RawRecipeDetail): RecipeDetail {
   return {
     ...mapSummary(raw),
     servings: raw.servings,
+    prepMinutes: raw.prep_minutes,
+    cookMinutes: raw.cook_minutes,
+    cuisine: raw.cuisine,
     note: raw.note,
     ingredients: raw.ingredients.map(mapGroup),
     steps: raw.steps,

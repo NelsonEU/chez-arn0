@@ -24,6 +24,9 @@ class ExtractedIngredientGroup(TypedDict):
 class ExtractedRecipe(TypedDict):
     description: str
     servings: str
+    prep_minutes: NotRequired[int]
+    cook_minutes: NotRequired[int]
+    cuisine: NotRequired[str]
     note: NotRequired[str]
     ingredient_groups: list[ExtractedIngredientGroup]
     steps: list[str]
@@ -61,6 +64,7 @@ Préparation:
 VOL_AU_VENT_JSON: ExtractedRecipe = {
     "description": "Poulet effiloché, boulettes maison et champignons, enrobés d'une béchamel au bouillon de poule et au citron.",
     "servings": "2 à 3 personnes",
+    "cuisine": "Belge",
     "ingredient_groups": [
         {
             "name": "",
@@ -130,6 +134,7 @@ Préparation:
 FONDUE_JSON: ExtractedRecipe = {
     "description": "Bœuf mariné au vin rouge et aux herbes, cuit à table dans un bouillon au vin blanc et à l'oignon clouté. Servi avec frites maison et sauces.",
     "servings": "3 à 4 personnes",
+    "cuisine": "Suisse",
     "note": "Choisissez une viande de bœuf de première qualité, bien tendre. Le secret de la glareyarde, c'est la marinade: n'hésitez pas à laisser mariner jusqu'à 24 heures pour un goût plus prononcé.",
     "ingredient_groups": [
         {
@@ -220,6 +225,8 @@ Préparation:
 KLEFTIKO_JSON: ExtractedRecipe = {
     "description": "Médaillons d'agneau marinés au citron et aux herbes, mijotés en cocotte avec poivrons, tomates et oignons, feta dorée en fin de cuisson.",
     "servings": "3 à 4 personnes",
+    "cook_minutes": 180,
+    "cuisine": "Grecque",
     "note": "Pour plus de jus, ajouter un peu de vin blanc. Pour une feta bien dorée, terminer quelques minutes en mode grill.",
     "ingredient_groups": [
         {
@@ -302,7 +309,9 @@ def extract_recipe(
         "fields entirely if there's nothing for them. The recipe's title is "
         f'"{title}" — it is already known, do not repeat it anywhere in '
         "your output. If there's only one ingredient group, leave its name "
-        'empty rather than reusing a generic heading like "Ingrédients".\n\n'
+        'empty rather than reusing a generic heading like "Ingrédients". '
+        "Only give prep or cook minutes when the recipe states a duration; "
+        "cuisine is the dish's culinary origin as a French adjective.\n\n"
         f"{_EXAMPLES_BLOCK}\n\n"
     )
 

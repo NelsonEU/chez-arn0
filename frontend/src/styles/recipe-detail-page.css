@@ -47,7 +47,15 @@
   color: var(--text-muted);
   text-wrap: pretty;
 }
-.recipe-detail .servings {
+.recipe-detail .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.recipe-detail .facts:empty {
+  display: none;
+}
+.recipe-detail .fact {
   display: inline-flex;
   align-items: center;
   gap: 10px;

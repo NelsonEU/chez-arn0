@@ -33,6 +33,18 @@ def test_ingredient_reorder_is_scoped_to_its_group(auth_client):
     assert other.order == 0  # a different group's ordering must be untouched
 
 
+def test_admin_form_clears_a_time_with_an_empty_value(auth_client):
+    recipe = make_recipe(slug="r", title="R", cook_minutes=30)
+
+    response = auth_client.patch(
+        f"/api/admin/recipes/{recipe.id}/", {"prep_minutes": "15", "cook_minutes": ""}, format="multipart"
+    )
+
+    assert response.status_code == 200, response.data
+    recipe.refresh_from_db()
+    assert (recipe.prep_minutes, recipe.cook_minutes) == (15, None)
+
+
 # --- publish validation ---
 
 

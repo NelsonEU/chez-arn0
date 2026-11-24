@@ -17,6 +17,9 @@ export interface AdminRecipe {
   slug: string;
   title: string;
   servings: string;
+  prep_minutes: number | null;
+  cook_minutes: number | null;
+  cuisine: string;
   description: string;
   note: string;
   image: string | null;
@@ -65,6 +68,9 @@ export interface ExtractedIngredientGroup {
 export interface ExtractedRecipe {
   description: string;
   servings: string;
+  prep_minutes?: number;
+  cook_minutes?: number;
+  cuisine?: string;
   note?: string;
   ingredient_groups: ExtractedIngredientGroup[];
   steps: string[];

@@ -16,6 +16,8 @@ import type {
 import { AdminRepository } from '../../repositories/AdminRepository.ts';
 import '../../styles/admin.css';
 
+const minutesInput = (minutes: number | null) => (minutes == null ? '' : String(minutes));
+
 type IngredientWrite = { count: number | null; unit: string; prefix: string; label: string; note: string };
 
 export default function AdminRecipeEditPage() {
@@ -35,6 +37,9 @@ export default function AdminRecipeEditPage() {
 
   const [title, setTitle] = useState('');
   const [servings, setServings] = useState('');
+  const [prepMinutes, setPrepMinutes] = useState('');
+  const [cookMinutes, setCookMinutes] = useState('');
+  const [cuisine, setCuisine] = useState('');
   const [description, setDescription] = useState('');
   const [note, setNote] = useState('');
   const [newGroupName, setNewGroupName] = useState('');
@@ -47,6 +52,9 @@ export default function AdminRecipeEditPage() {
     if (found) {
       setTitle(found.title);
       setServings(found.servings);
+      setPrepMinutes(minutesInput(found.prep_minutes));
+      setCookMinutes(minutesInput(found.cook_minutes));
+      setCuisine(found.cuisine);
       setDescription(found.description);
       setNote(found.note);
     }
@@ -69,6 +77,9 @@ export default function AdminRecipeEditPage() {
     if (
       title === recipe!.title &&
       servings === recipe!.servings &&
+      prepMinutes === minutesInput(recipe!.prep_minutes) &&
+      cookMinutes === minutesInput(recipe!.cook_minutes) &&
+      cuisine === recipe!.cuisine &&
       description === recipe!.description &&
       note === recipe!.note
     ) {
@@ -77,6 +88,9 @@ export default function AdminRecipeEditPage() {
     const form = new FormData();
     form.append('title', title);
     form.append('servings', servings);
+    form.append('prep_minutes', prepMinutes);
+    form.append('cook_minutes', cookMinutes);
+    form.append('cuisine', cuisine);
     form.append('description', description);
     form.append('note', note);
     const updated = await AdminRepository.recipes.update(recipeId, form);
@@ -173,11 +187,17 @@ export default function AdminRecipeEditPage() {
     const form = new FormData();
     form.append('description', extracted.description);
     form.append('servings', extracted.servings);
+    if (extracted.prep_minutes != null) form.append('prep_minutes', String(extracted.prep_minutes));
+    if (extracted.cook_minutes != null) form.append('cook_minutes', String(extracted.cook_minutes));
+    if (extracted.cuisine) form.append('cuisine', extracted.cuisine);
     if (extracted.note) form.append('note', extracted.note);
     const updatedRecipe = await AdminRepository.recipes.update(recipeId, form);
     setRecipe(updatedRecipe);
     setDescription(updatedRecipe.description);
     setServings(updatedRecipe.servings);
+    setPrepMinutes(minutesInput(updatedRecipe.prep_minutes));
+    setCookMinutes(minutesInput(updatedRecipe.cook_minutes));
+    setCuisine(updatedRecipe.cuisine);
     setNote(updatedRecipe.note);
 
     const newGroups: AdminIngredientGroup[] = [];
@@ -222,6 +242,35 @@ export default function AdminRecipeEditPage() {
         <div className="field-row">
           <label>Personnes</label>
           <input value={servings} onChange={(e) => setServings(e.target.value)} onBlur={saveFieldsIfChanged} />
+        </div>
+        <div className="field-row">
+          <label>Préparation (minutes)</label>
+          <input
+            type="number"
+            min={0}
+            value={prepMinutes}
+            onChange={(e) => setPrepMinutes(e.target.value)}
+            onBlur={saveFieldsIfChanged}
+          />
+        </div>
+        <div className="field-row">
+          <label>Cuisson (minutes)</label>
+          <input
+            type="number"
+            min={0}
+            value={cookMinutes}
+            onChange={(e) => setCookMinutes(e.target.value)}
+            onBlur={saveFieldsIfChanged}
+          />
+        </div>
+        <div className="field-row">
+          <label>Cuisine</label>
+          <input
+            value={cuisine}
+            onChange={(e) => setCuisine(e.target.value)}
+            onBlur={saveFieldsIfChanged}
+            placeholder="Belge, Grecque…"
+          />
         </div>
         <div className="field-row">
           <label>Description</label>

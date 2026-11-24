@@ -57,7 +57,9 @@ def json_ld(html):
 
 
 def test_recipe_page_has_recipe_structured_data(client):
-    recipe = published_recipe(slug="fondue", title="Fondue", servings="4 personnes")
+    recipe = published_recipe(
+        slug="fondue", title="Fondue", servings="4 personnes", prep_minutes=20, cook_minutes=90, cuisine="Suisse"
+    )
     group = IngredientGroup.objects.create(recipe=recipe, name="Marinade", order=1)
     Ingredient.objects.create(group=group, prefix="Jus d'", count=Decimal("0.50"), label="citron", order=1)
     Ingredient.objects.create(group=group, count=Decimal("800.00"), unit="g", label="de bœuf", note="filet", order=2)
@@ -68,11 +70,25 @@ def test_recipe_page_has_recipe_structured_data(client):
     assert data["@type"] == "Recipe"
     assert data["name"] == "Fondue"
     assert data["recipeYield"] == "4 personnes"
+    assert data["recipeCuisine"] == "Suisse"
+    assert (data["prepTime"], data["cookTime"], data["totalTime"]) == ("PT20M", "PT90M", "PT110M")
     assert data["datePublished"] == recipe.published_at.date().isoformat()
     assert data["image"] == [f"https://chez.example{recipe.image.url}"]
     # make_complete_recipe adds "Flour" in its own (first) group
     assert data["recipeIngredient"] == ["Flour", "Jus d'½ citron", "800 g de bœuf — filet", "Sel, poivre"]
-    assert data["recipeInstructions"] == [{"@type": "HowToStep", "text": "Mix it."}]
+    assert data["url"] == "https://chez.example/recettes/fondue"
+    assert data["recipeInstructions"] == [
+        {"@type": "HowToStep", "text": "Mix it.", "url": "https://chez.example/recettes/fondue#etape-1"}
+    ]
+
+
+def test_recipe_structured_data_totals_whichever_time_is_set(client):
+    published_recipe(slug="tarte", cook_minutes=45)
+
+    data = json_ld(client.get("/recettes/tarte").content.decode())
+
+    assert "prepTime" not in data
+    assert (data["cookTime"], data["totalTime"]) == ("PT45M", "PT45M")
 
 
 def test_structured_data_cannot_close_its_script_tag(client):
