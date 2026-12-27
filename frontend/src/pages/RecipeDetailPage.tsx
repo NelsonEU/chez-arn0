@@ -11,7 +11,8 @@ export default function RecipeDetailPage() {
 
   const { data: recipe, error } = useAsync(
     slug ? () => RecipeRepository.getBySlug(slug) : null,
-    [slug]
+    [slug],
+    RecipeRepository.embeddedBySlug(slug)
   );
   const notFound = !!error;
 

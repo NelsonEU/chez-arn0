@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 
 type AsyncFn<T> = (signal: AbortSignal) => Promise<T>;
 
-export function useAsync<T>(fn: AsyncFn<T> | null, deps: unknown[]) {
-  const [data, setData] = useState<T | null>(null);
+export function useAsync<T>(fn: AsyncFn<T> | null, deps: unknown[], initial: T | null = null) {
+  const [data, setData] = useState<T | null>(initial);
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
@@ -13,7 +13,7 @@ export function useAsync<T>(fn: AsyncFn<T> | null, deps: unknown[]) {
       return;
     }
     const controller = new AbortController();
-    setData(null);
+    setData(initial);
     setError(null);
     // Ignore results that land after cleanup (unmount or deps change)
     fn(controller.signal)

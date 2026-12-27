@@ -1,0 +1,9 @@
+{% extends "content/layout.html" %}
+{% block main %}<main class="page recipes-list">
+<h1 class="page-title">Mes recettes</h1>
+{% for recipe in page_data.recipes %}{% if forloop.first %}<div class="layout">
+{% include "content/recipe_card.html" with featured=True %}{% if not forloop.last %}<div class="others">
+{% endif %}{% else %}{% include "content/recipe_card.html" %}{% if forloop.last %}</div>
+{% endif %}{% endif %}{% if forloop.last %}</div>
+{% endif %}{% empty %}<p class="empty">Aucune recette pour le moment.</p>
+{% endfor %}</main>{% endblock %}

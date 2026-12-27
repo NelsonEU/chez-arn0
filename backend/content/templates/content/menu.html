@@ -1,0 +1,13 @@
+{% extends "content/layout.html" %}
+{% block recipes_active %}{% endblock %}
+{% block menu_active %} class="active"{% endblock %}
+{% block main %}<main class="page menu-page">
+<h1 class="page-title">La carte de la maison</h1>
+<div class="categories">
+{% for category in page_data.categories %}<section>
+<h2>{{ category.name }}</h2>
+{% for item in category.items %}{% if item.recipe_slug %}<a class="item linked" href="/recettes/{{ item.recipe_slug }}">{{ item.label|capfirst }}</a>
+{% else %}<div class="item">{{ item.label|capfirst }}</div>
+{% endif %}{% endfor %}</section>
+{% endfor %}</div>
+</main>{% endblock %}

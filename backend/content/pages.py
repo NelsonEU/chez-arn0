@@ -1,4 +1,4 @@
-"""Serves the SPA's index.html with per-page share tags, since link-preview crawlers don't run JS."""
+"""Serves the SPA's index.html with per-page share tags and content, since crawlers may not run JS."""
 
 import json
 from decimal import Decimal
@@ -6,14 +6,18 @@ from decimal import Decimal
 from django.conf import settings
 from django.http import HttpResponse
 from django.template.loader import render_to_string
+from django.utils.html import json_script
 from django.utils.safestring import mark_safe
+from rest_framework.utils.encoders import JSONEncoder
 
-from .models import Recipe
+from .models import Category, Recipe
+from .serializers import CategorySerializer, RecipeDetailSerializer, RecipeListSerializer
 
 SITE_NAME = "Chez Arnaud"
 SITE_DESCRIPTION = "Les recettes et la carte de la maison d'Arnaud."
 DEFAULT_IMAGE = "/images/me_cook.png"
 AUTHOR = "Arnaud Etienne"
+EMPTY_ROOT = '<div id="root"></div>'
 
 # Mirrors frontend/src/formatters/ingredient.ts
 FRACTIONS = {Decimal("0.25"): "¼", Decimal("0.5"): "½", Decimal("0.75"): "¾"}
@@ -29,10 +33,21 @@ def format_count(count):
     return FRACTIONS.get(count) or format(count.normalize(), "f")
 
 
+def format_quantity(item):
+    return " ".join(filter(None, [format_count(item.count), item.unit]))
+
+
 def format_ingredient_line(item):
-    quantity = " ".join(filter(None, [format_count(item.count), item.unit]))
-    base = item.prefix + " ".join(filter(None, [quantity, item.label]))
+    base = item.prefix + " ".join(filter(None, [format_quantity(item), item.label]))
     return f"{base} — {item.note}" if item.note else base
+
+
+# Mirrors frontend/src/formatters/duration.ts
+def format_minutes(minutes):
+    if minutes < 60:
+        return f"{minutes} min"
+    hours, rest = divmod(minutes, 60)
+    return f"{hours} h {rest:02}" if rest else f"{hours} h"
 
 
 def iso_duration(minutes):
@@ -76,14 +91,43 @@ def recipe_json_ld(request, recipe):
     return mark_safe(text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
 
 
+def recipe_facts(recipe):
+    facts = [recipe.servings]
+    if recipe.prep_minutes is not None:
+        facts.append(f"Préparation {format_minutes(recipe.prep_minutes)}")
+    if recipe.cook_minutes is not None:
+        facts.append(f"Cuisson {format_minutes(recipe.cook_minutes)}")
+    facts.append(recipe.cuisine)
+    return [fact for fact in facts if fact]
+
+
+def recipe_ingredients(recipe):
+    return [
+        {
+            "name": group.name,
+            "items": [
+                {"prefix": item.prefix, "quantity": format_quantity(item), "label": item.label, "note": item.note}
+                for item in group.items.all()
+            ],
+        }
+        for group in recipe.ingredient_groups.all()
+    ]
+
+
 def page_meta(request, path):
-    """(meta, status) for a URL path; meta keys feed content/head.html."""
+    """(meta, status) for a URL path; meta keys feed content/head.html and the page's body_template."""
     meta = {"title": SITE_NAME, "description": SITE_DESCRIPTION, "image": DEFAULT_IMAGE, "type": "website"}
 
     if path == "/":
-        meta["title"] = f"{SITE_NAME} — Recettes"
+        recipes = RecipeListSerializer(Recipe.objects.filter(published_at__isnull=False), many=True).data
+        meta.update(
+            title=f"{SITE_NAME} — Recettes", body_template="content/recipes.html", page_data={"recipes": recipes}
+        )
     elif path.rstrip("/") == "/menu":
-        meta["title"] = f"{SITE_NAME} — Menu"
+        categories = CategorySerializer(Category.objects.prefetch_related("items__recipe"), many=True).data
+        meta.update(
+            title=f"{SITE_NAME} — Menu", body_template="content/menu.html", page_data={"categories": categories}
+        )
     elif path.startswith("/recettes/"):
         slug = path.removeprefix("/recettes/").strip("/")
         recipe = (
@@ -93,7 +137,16 @@ def page_meta(request, path):
         )
         if not recipe:
             return {**meta, "title": f"{SITE_NAME} — Recette", "noindex": True}, 404
-        meta.update(title=f"{SITE_NAME} — {recipe.title}", type="article", json_ld=recipe_json_ld(request, recipe))
+        meta.update(
+            title=f"{SITE_NAME} — {recipe.title}",
+            type="article",
+            json_ld=recipe_json_ld(request, recipe),
+            body_template="content/recipe.html",
+            recipe=recipe,
+            facts=recipe_facts(recipe),
+            ingredients=recipe_ingredients(recipe),
+            page_data={"recipe": RecipeDetailSerializer(recipe).data},
+        )
         if recipe.description:
             meta["description"] = recipe.description
         if recipe.image:
@@ -107,10 +160,29 @@ def page_meta(request, path):
 def spa(request):
     meta, status = page_meta(request, request.path)
     meta.update(
-        url=absolute_url(request, request.path),
+        url=absolute_url(request, request.path.rstrip("/") or "/"),
         image=absolute_url(request, meta["image"]),
         site_name=SITE_NAME,
     )
     head = render_to_string("content/head.html", meta)
     html = (settings.FRONTEND_DIST / "index.html").read_text()
-    return HttpResponse(html.replace("</head>", head + "</head>", 1), status=status)
+    html = html.replace("</head>", head + "</head>", 1)
+    if "body_template" in meta:
+        body = render_to_string(meta["body_template"], meta)
+        # Lets React's first render show the same content without waiting for the API
+        data = json_script(meta["page_data"], "page-data", encoder=JSONEncoder)
+        html = html.replace(EMPTY_ROOT, f'<div id="root">{body}</div>\n{data}', 1)
+    return HttpResponse(html, status=status)
+
+
+def sitemap(request):
+    slugs = Recipe.objects.filter(published_at__isnull=False).values_list("slug", flat=True)
+    paths = ["/", "/menu", *(f"/recettes/{slug}" for slug in slugs)]
+    urls = [absolute_url(request, path) for path in paths]
+    return HttpResponse(render_to_string("content/sitemap.xml", {"urls": urls}), content_type="application/xml")
+
+
+def robots(request):
+    # /admin isn't disallowed: crawlers must reach it to see its noindex tag
+    lines = ["User-agent: *", "Disallow:", "", f"Sitemap: {absolute_url(request, '/sitemap.xml')}", ""]
+    return HttpResponse("\n".join(lines), content_type="text/plain")

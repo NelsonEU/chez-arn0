@@ -1,4 +1,5 @@
 import type { Ingredient, IngredientGroup, RecipeDetail, RecipeSummary } from '../models/Recipe.ts';
+import { pageData } from './pageData.ts';
 
 interface RawIngredient {
   count: number | null;
@@ -66,9 +67,13 @@ function mapDetail(raw: RawRecipeDetail): RecipeDetail {
   };
 }
 
+const embeddedList: RecipeSummary[] | null = pageData.recipes?.map(mapSummary) ?? null;
+const embeddedDetail: RecipeDetail | null = pageData.recipe ? mapDetail(pageData.recipe) : null;
+
 // Both cached for the lifetime of the page session; shared, so not tied to a caller's AbortSignal
-let cachedList: Promise<RecipeSummary[]> | null = null;
+let cachedList: Promise<RecipeSummary[]> | null = embeddedList && Promise.resolve(embeddedList);
 const cachedDetails = new Map<string, Promise<RecipeDetail>>();
+if (embeddedDetail) cachedDetails.set(embeddedDetail.slug, Promise.resolve(embeddedDetail));
 
 async function fetchList(): Promise<RecipeSummary[]> {
   const response = await fetch('/api/recipes/');
@@ -83,6 +88,12 @@ async function fetchDetail(id: number): Promise<RecipeDetail> {
 }
 
 export const RecipeRepository = {
+  embeddedList,
+
+  embeddedBySlug(slug: string | undefined): RecipeDetail | null {
+    return embeddedDetail?.slug === slug ? embeddedDetail : null;
+  },
+
   list(): Promise<RecipeSummary[]> {
     if (!cachedList) {
       cachedList = fetchList().catch((error) => {

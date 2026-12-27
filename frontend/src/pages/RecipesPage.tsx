@@ -6,7 +6,7 @@ import '../styles/recipes-page.css';
 
 export default function RecipesPage() {
   useDocumentTitle('Chez Arnaud — Recettes');
-  const { data: recipes, error } = useAsync(() => RecipeRepository.list(), []);
+  const { data: recipes, error } = useAsync(() => RecipeRepository.list(), [], RecipeRepository.embeddedList);
   const [featured, ...rest] = recipes ?? [];
 
   return (

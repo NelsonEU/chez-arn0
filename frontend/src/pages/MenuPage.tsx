@@ -6,7 +6,7 @@ import '../styles/menu-page.css';
 
 export default function MenuPage() {
   useDocumentTitle('Chez Arnaud — Menu');
-  const { data: menu } = useAsync(() => MenuRepository.getMenu(), []);
+  const { data: menu } = useAsync(() => MenuRepository.getMenu(), [], MenuRepository.embeddedMenu);
   const categories = menu?.categories ?? [];
 
   return (

@@ -1,4 +1,5 @@
 import type { Menu, MenuCategory, MenuItem } from '../models/Menu.ts';
+import { pageData } from './pageData.ts';
 
 interface RawMenuItem {
   label: string;
@@ -22,8 +23,10 @@ function mapCategory(raw: RawMenuCategory): MenuCategory {
   return { name: raw.name, items: raw.items.map(mapItem) };
 }
 
+const embeddedMenu: Menu | null = pageData.categories ? { categories: pageData.categories.map(mapCategory) } : null;
+
 // Cached for the lifetime of the page session (cleared on a full reload); shared, so not tied to a caller's AbortSignal
-let cachedMenu: Promise<Menu> | null = null;
+let cachedMenu: Promise<Menu> | null = embeddedMenu && Promise.resolve(embeddedMenu);
 
 async function fetchMenu(): Promise<Menu> {
   const response = await fetch('/api/menu/');
@@ -32,6 +35,8 @@ async function fetchMenu(): Promise<Menu> {
 }
 
 export const MenuRepository = {
+  embeddedMenu,
+
   getMenu(): Promise<Menu> {
     if (!cachedMenu) {
       cachedMenu = fetchMenu().catch((error) => {

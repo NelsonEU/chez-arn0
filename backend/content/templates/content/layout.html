@@ -1,0 +1,11 @@
+<div class="site">
+<header class="site-header">
+<a href="/" class="logo">Chez Arnaud</a>
+<nav>
+<a href="/"{% block recipes_active %} class="active"{% endblock %}>Recettes</a>
+<a href="/menu"{% block menu_active %}{% endblock %}>Menu</a>
+</nav>
+</header>
+{% block main %}{% endblock %}
+<footer class="site-footer"><a href="https://arn0.be" target="_blank" rel="noopener">arn0.be</a></footer>
+</div>

@@ -1,0 +1,5 @@
+<a class="card{% if featured %} featured{% endif %}" href="/recettes/{{ recipe.slug }}">
+{% if recipe.image %}<img src="{{ recipe.image }}" alt="{{ recipe.title }}" loading="lazy" />
+{% else %}<div class="image-placeholder">{{ recipe.title|first }}</div>
+{% endif %}<div class="card-body"><h2>{{ recipe.title }}</h2><p>{{ recipe.description }}</p></div>
+</a>

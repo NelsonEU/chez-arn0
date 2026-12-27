@@ -1,10 +1,11 @@
 import json
 from decimal import Decimal
+from xml.etree import ElementTree
 
 import pytest
 from django.utils import timezone
 
-from content.models import Ingredient, IngredientGroup
+from content.models import Category, Ingredient, IngredientGroup, MenuItem
 
 from .factories import make_complete_recipe
 
@@ -35,7 +36,7 @@ def test_home_gets_site_defaults(client):
     assert "<title>Chez Arnaud — Recettes</title>" in html
     assert '<meta property="og:image" content="https://chez.example/images/me_cook.png" />' in html
     assert '<link rel="canonical" href="https://chez.example/" />' in html
-    assert '<div id="root"></div>' in html
+    assert '<h1 class="page-title">Mes recettes</h1>' in html
 
 
 def test_recipe_page_gets_its_own_share_tags(client):
@@ -115,3 +116,91 @@ def test_admin_pages_are_noindex(client):
     response = client.get("/admin")
 
     assert '<meta name="robots" content="noindex" />' in response.content.decode()
+
+
+def page_data(html):
+    marker = '<script id="page-data" type="application/json">'
+    start = html.index(marker) + len(marker)
+    return json.loads(html[start : html.index("</script>", start)])
+
+
+def test_recipe_page_body_has_the_recipe(client):
+    recipe = published_recipe(
+        slug="fondue", title="Fondue", servings="4 personnes", prep_minutes=20, cook_minutes=90, note="Servir <chaud>."
+    )
+    group = IngredientGroup.objects.create(recipe=recipe, name="Marinade", order=1)
+    Ingredient.objects.create(group=group, prefix="Jus d'", count=Decimal("0.50"), label="citron", note="Bio")
+
+    html = client.get("/recettes/fondue").content.decode()
+
+    assert '<div id="root"></div>' not in html
+    assert "<h1>Fondue</h1>" in html
+    assert "Préparation 20 min" in html
+    assert "Cuisson 1 h 30" in html
+    assert "<h3>Marinade</h3>" in html
+    assert '<li>Jus d&#x27;<strong>½</strong> citron<div class="note">Bio</div></li>' in html
+    assert '<li id="etape-1">Mix it.</li>' in html
+    assert "Servir &lt;chaud&gt;." in html
+
+
+def test_home_body_links_published_recipes_only(client):
+    published_recipe(slug="fondue", title="Fondue")
+    published_recipe(slug="tarte", title="Tarte")
+    make_complete_recipe(slug="secret", title="Secret dish")
+
+    html = client.get("/").content.decode()
+
+    assert 'href="/recettes/fondue"' in html
+    assert 'href="/recettes/tarte"' in html
+    assert "Secret dish" not in html
+
+
+def test_menu_body_links_published_recipes_only(client):
+    category = Category.objects.create(name="Test plats")
+    MenuItem.objects.create(category=category, label="fondue", recipe=published_recipe(slug="fondue"))
+    MenuItem.objects.create(category=category, label="secret", recipe=make_complete_recipe(slug="secret"))
+
+    html = client.get("/menu").content.decode()
+
+    assert "<h2>Test plats</h2>" in html
+    assert '<a class="item linked" href="/recettes/fondue">Fondue</a>' in html
+    assert '<div class="item">Secret</div>' in html
+
+
+def test_page_data_matches_the_api(client):
+    recipe = published_recipe(slug="fondue")
+    Ingredient.objects.create(group=recipe.ingredient_groups.get(), count=Decimal("0.50"), label="citron", order=1)
+
+    assert page_data(client.get("/recettes/fondue").content.decode()) == {
+        "recipe": client.get(f"/api/recipes/{recipe.id}/").json()
+    }
+    assert page_data(client.get("/").content.decode()) == client.get("/api/recipes/").json()
+    assert page_data(client.get("/menu").content.decode()) == client.get("/api/menu/").json()
+
+
+def test_canonical_ignores_trailing_slash(client):
+    published_recipe(slug="fondue")
+
+    html = client.get("/recettes/fondue/").content.decode()
+
+    assert '<link rel="canonical" href="https://chez.example/recettes/fondue" />' in html
+
+
+def test_sitemap_lists_public_pages_only(client):
+    published_recipe(slug="fondue")
+    make_complete_recipe(slug="secret")
+
+    response = client.get("/sitemap.xml")
+
+    xml = response.content.decode()
+    assert response["Content-Type"] == "application/xml"
+    locations = [node.text for node in ElementTree.fromstring(xml).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
+    assert {"https://chez.example/", "https://chez.example/menu", "https://chez.example/recettes/fondue"} <= set(locations)
+    assert "secret" not in xml
+
+
+def test_robots_points_to_the_sitemap(client):
+    response = client.get("/robots.txt")
+
+    assert response["Content-Type"] == "text/plain"
+    assert "Sitemap: https://chez.example/sitemap.xml" in response.content.decode()

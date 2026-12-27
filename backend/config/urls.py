@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.static import serve
 
-from content.pages import spa
+from content.pages import robots, sitemap, spa
 
 urlpatterns = [
     # Django's own built-in admin — deliberately NOT at "admin/", which is
@@ -15,6 +15,8 @@ urlpatterns = [
     # real admin UI, so it moves — the React app keeps "admin/" outright.
     path("django-admin/", admin.site.urls),
     path("api/", include("content.urls")),
+    path("robots.txt", robots),
+    path("sitemap.xml", sitemap),
 ]
 
 # Media (user-uploaded recipe images) isn't tied to DEBUG — Django serves it

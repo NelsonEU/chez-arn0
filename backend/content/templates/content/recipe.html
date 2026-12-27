@@ -1,0 +1,31 @@
+{% extends "content/layout.html" %}
+{% block main %}<main class="page recipe-detail">
+<a class="back" href="/">Toutes les recettes</a>
+<div class="hero">
+<div class="hero-text">
+<h1>{{ recipe.title }}</h1>
+{% if recipe.description %}<p class="description">{{ recipe.description }}</p>
+{% endif %}<div class="facts">{% for fact in facts %}<div class="fact">{{ fact }}</div>{% endfor %}</div>
+</div>
+{% if recipe.image %}<img class="hero-image" src="{{ recipe.image.url }}" alt="{{ recipe.title }}" />
+{% else %}<div class="hero-image image-placeholder">{{ recipe.title|first }}</div>
+{% endif %}</div>
+<div class="recipe-body">
+<section class="ingredients">
+<div class="section-head"><h2>Ingrédients</h2></div>
+{% for group in ingredients %}<div class="ingredient-group">
+{% if group.name %}<h3>{{ group.name }}</h3>
+{% endif %}<ul>
+{% for item in group.items %}<li>{{ item.prefix }}{% if item.quantity %}<strong>{{ item.quantity }}</strong> {% endif %}{{ item.label }}{% if item.note %}<div class="note">{{ item.note }}</div>{% endif %}</li>
+{% endfor %}</ul>
+</div>
+{% endfor %}</section>
+<section class="steps">
+<h2>Préparation</h2>
+<ol>
+{% for step in recipe.steps.all %}<li id="etape-{{ forloop.counter }}">{{ step.text }}</li>
+{% endfor %}</ol>
+{% if recipe.note %}<aside class="recipe-note"><div class="recipe-note-label">Note</div><p>{{ recipe.note }}</p></aside>
+{% endif %}</section>
+</div>
+</main>{% endblock %}
